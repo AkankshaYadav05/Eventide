@@ -16,7 +16,7 @@ router.post('/register', authLimiter, asyncHandler(async (req, res) => {
     return res.status(400).json({ message: 'Registration role must be user or organizer' });
   }
   const displayName = String(full_name || name || '').trim();
-  if (!displayName || !/^\S+@\S+\.\S+$/.test(String(email || '')) || String(password || '').length < 8) return res.status(400).json({ message: 'Name, valid email and password of at least 8 characters are required' });
+  if (!displayName || !/^\S+@\S+\.\S+$/.test(String(email || '')) || String(password || '').length < 6) return res.status(400).json({ message: 'Name, valid email and password of at least 6 characters are required' });
   const normalizedEmail = String(email).toLowerCase().trim();
   if (await User.exists({ email: normalizedEmail })) return res.status(409).json({ message: 'Email is already registered' });
   const user = await User.create({ full_name: displayName, email: normalizedEmail, password: await bcrypt.hash(password, 12), role });

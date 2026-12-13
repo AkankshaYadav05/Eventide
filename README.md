@@ -130,6 +130,7 @@ Anyone can register an organizer account at `/organizer/register`. Organizers ca
 ## REST API
 
 Send `Authorization: Bearer <token>` with protected requests. Public registration accepts only `role: "user"` or `role: "organizer"`. If the role is omitted, registration creates an attendee.
+Passwords must contain at least six characters.
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|

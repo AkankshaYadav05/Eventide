@@ -14,6 +14,22 @@ afterEach(async () => { await User.deleteMany({}); });
 afterAll(async () => { await mongoose.disconnect(); await mongo.stop(); });
 
 describe('authentication API', () => {
+  test('accepts a six-character password and rejects shorter passwords', async () => {
+    const tooShort = await request(app).post('/api/auth/register').send({
+      name: 'Short Password',
+      email: 'short@example.com',
+      password: '12345'
+    });
+    const minimumLength = await request(app).post('/api/auth/register').send({
+      name: 'Minimum Password',
+      email: 'minimum@example.com',
+      password: '123456'
+    });
+
+    expect(tooShort.status).toBe(400);
+    expect(minimumLength.status).toBe(201);
+  });
+
   test('registers a user with a hashed password and default user role', async () => {
     const response = await request(app).post('/api/auth/register').send({ name: 'Alex Morgan', email: 'alex@example.com', password: 'strong-pass-123' });
     expect(response.status).toBe(201);

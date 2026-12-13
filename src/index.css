@@ -125,6 +125,8 @@ main { padding-bottom: 88px; }
 .field:focus, .select:focus { border-color: var(--primary-400); box-shadow: 0 0 0 4px rgba(53,139,117,.14); }
 .search-input { padding-left: 39px; border: 0; background: #192944; }
 .filter-control { width: 150px; }
+.date-range-filter { display: grid; flex: 0 0 150px; gap: 3px; color: var(--ink-600); font-size: 9px; font-weight: 800; }
+.date-range-filter .filter-control { width: 100%; }
 .filter-label { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-600); font-size: 10px; font-weight: 800; white-space: nowrap; }
 .clear-filter { border: 0; color: var(--accent-400); background: transparent; font-size: 11px; font-weight: 800; white-space: nowrap; }
 .event-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
@@ -314,6 +316,7 @@ main { padding-bottom: 88px; }
   .search-wrap { flex-basis: 100%; }
   .filter-label { display: none; }
   .filter-control { flex: 1; width: auto; }
+  .date-range-filter { flex: 1; min-width: 140px; }
   .event-grid { grid-template-columns: 1fr; }
   .page-header { padding: 43px 0 26px; }
   .booking-row { grid-template-columns: 44px 1fr auto; gap: 12px; }

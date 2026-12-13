@@ -90,11 +90,11 @@ function getErrorMessage(error, fallback) {
   if (/invalid login credentials|invalid email or password/i.test(message)) return 'That email and password combination was not recognized.';
   if (/does not have event organizer access/i.test(message)) return 'This account is for event attendees. Sign in with an organizer account to manage events.';
   if (/attendee sign-in page/i.test(message)) return 'This account is for event organizers. Use the organizer sign-in page to continue.';
-  if (/password of at least 8 characters/i.test(message)) return 'Choose a password with at least 8 characters.';
+  if (/password of at least 6 characters/i.test(message)) return 'Choose a password with at least 6 characters.';
   if (/email is already registered/i.test(message)) return 'An account already exists for that email.';
   if (/unique value already exists/i.test(message)) return 'That event code is already in use.';
   if (/user already registered/i.test(message)) return 'An account may already exist for that email.';
-  if (/weak_password|known to be weak/i.test(message)) return 'Choose a stronger password with 8 or more characters.';
+  if (/weak_password|known to be weak/i.test(message)) return 'Choose a stronger password with 6 or more characters.';
   if (error?.code === '23505') return 'That event code is already in use.';
   return fallback;
 }
@@ -557,8 +557,8 @@ function App() {
                 <div className="search-wrap"><Search size={16} /><input className="field search-input" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search events, venues, cities..." /></div>
                 <div className="filter-label"><SlidersHorizontal size={14} /> Refine</div>
                 <input className="field filter-control" type="number" min="0" value={minPrice} onChange={(event) => setMinPrice(event.target.value)} placeholder="Min ₹" aria-label="Minimum price" /><select className="field select filter-control" value={maxPrice} onChange={(event) => setMaxPrice(event.target.value)} aria-label="Maximum price"><option value="">Any maximum</option><option value="500">Up to ₹500</option><option value="1000">Up to ₹1,000</option><option value="2000">Up to ₹2,000</option><option value="5000">Up to ₹5,000</option></select>
-                <input className="field filter-control" type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} aria-label="Start date" />
-                <input className="field filter-control" type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} aria-label="End date" />
+                <label className="date-range-filter">From<input className="field filter-control" type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} aria-label="Start date" /></label>
+                <label className="date-range-filter">To<input className="field filter-control" type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} aria-label="End date" /></label>
                 <select className="field select filter-control" value={sortBy} onChange={(event) => setSortBy(event.target.value)} aria-label="Sort events"><option value="date">Soonest</option><option value="price">Price: low to high</option><option value="availability">Fewest seats left</option></select>
                 {filtersActive && <button className="clear-filter" onClick={clearFilters}>Clear</button>}
               </div>
@@ -843,7 +843,7 @@ function AuthModal({ mode, onModeChange, onClose, onSubmit, standalone = false }
         <form className="form-stack" onSubmit={submit}>
           {isSignup && <label className="form-label">Your name<input className="field" value={name} onChange={(event) => setName(event.target.value)} placeholder="Alex Morgan" required /></label>}
           <label className="form-label">Email address<input className="field" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required /></label>
-          <label className="form-label">Password<input className="field" type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="8+ characters" minLength="8" required /></label>
+          <label className="form-label">Password<input className="field" type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="6+ characters" minLength="6" required /></label>
           {error && <p className="form-error">{error}</p>}
           {message && <p className="rounded-lg bg-[var(--paper-100)] px-3 py-2 text-[11px] text-[var(--success-400)]">{message}</p>}
           <button className="btn btn-primary mt-2 w-full" disabled={submitting}>{submitting ? 'Please wait...' : isSignup ? `Create ${isOrganizer ? 'organizer' : 'attendee'} account` : 'Sign in'} <ArrowRight size={14} /></button>
