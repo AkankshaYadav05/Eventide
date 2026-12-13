@@ -193,16 +193,13 @@ Do not treat the MongoDB-backed tests as passing until a complete local run succ
 
 ## Screenshots
 
-The `screenshots/` directory currently contains instructions only; application screenshots still need to be captured from the running app and added before submission. Capture genuine screens showing:
+<img width="870" height="400" alt="image" src="https://github.com/user-attachments/assets/ee72a47b-432b-4c1f-b683-ada277027184" />
+<img width="870" height="401" alt="image" src="https://github.com/user-attachments/assets/e54bedc4-904a-405c-949a-a9d24cf32754" />
+<img width="953" height="407" alt="image" src="https://github.com/user-attachments/assets/cc7a5ed9-4380-438e-903d-ee8c2e213cd7" />
+<img width="678" height="405" alt="image" src="https://github.com/user-attachments/assets/1a1369cc-9eac-4471-82c4-e7e11f4eaa99" />
+<img width="666" height="562" alt="image" src="https://github.com/user-attachments/assets/36b84a7f-1781-419f-b07f-ea3834c4b4cc" />
+<img width="867" height="508" alt="image" src="https://github.com/user-attachments/assets/c1e1dc04-a34d-4cc1-8a51-bb2a17a69bc4" />
 
-- Event discovery with events loaded.
-- Search and filtering.
-- Attendee registration and sign-in.
-- Ticket booking and booking confirmation.
-- My Bookings.
-- Organizer dashboard and event management.
-
-Do not use mockups as evidence of a working API flow.
 
 ## My AI Usage
 
@@ -224,9 +221,5 @@ The `prompts/` directory currently contains instructions, not complete AI conver
 - The assessment requires a **new public Git repository or Git bundle** whose first commit is dated after the assessment was received. Create and verify that repository separately; do not reuse an unrelated kata repository.
 - For each future AI-assisted commit, use a descriptive message and include two blank lines followed by the Copilot co-author trailer:
 
-  ```text
-  Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-  ```
-
-  Do not fabricate prior commits or dates.
-- Add the real screenshots, complete AI history exports, and a successful full backend test/coverage report before treating the submission as complete.
+  
+  
