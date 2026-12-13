@@ -192,10 +192,12 @@ Do not treat the MongoDB-backed tests as passing until a complete local run succ
 
 ## Screenshots
 
-<img width="1622" height="848" alt="image" src="https://github.com/user-attachments/assets/b397bc58-e1f5-4358-920a-7dcdd9905382" />
-<img width="1659" height="873" alt="image" src="https://github.com/user-attachments/assets/7a96c313-5c61-4768-b369-eb6a8d1acbc6" />
-<img width="1546" height="786" alt="image" src="https://github.com/user-attachments/assets/b6979a14-94d8-4a57-a5c0-e4071a5b55f5" />
-<img width="1567" height="912" alt="image" src="https://github.com/user-attachments/assets/07ed43a3-e2aa-48a8-898b-8b9a43edde16" />
+<img width="870" height="870" alt="image" src="https://github.com/user-attachments/assets/ee72a47b-432b-4c1f-b683-ada277027184" />
+<img width="870" height="841" alt="image" src="https://github.com/user-attachments/assets/e54bedc4-904a-405c-949a-a9d24cf32754" />
+<img width="953" height="907" alt="image" src="https://github.com/user-attachments/assets/cc7a5ed9-4380-438e-903d-ee8c2e213cd7" />
+<img width="678" height="805" alt="image" src="https://github.com/user-attachments/assets/1a1369cc-9eac-4471-82c4-e7e11f4eaa99" />
+<img width="666" height="762" alt="image" src="https://github.com/user-attachments/assets/36b84a7f-1781-419f-b07f-ea3834c4b4cc" />
+<img width="1467" height="858" alt="image" src="https://github.com/user-attachments/assets/c1e1dc04-a34d-4cc1-8a51-bb2a17a69bc4" />
 
 
 ## My AI Usage
