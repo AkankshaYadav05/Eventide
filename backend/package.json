@@ -8,7 +8,6 @@
     "start": "node src/server.js",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand",
     "test:coverage": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --coverage --runInBand",
-    "make-admin": "node scripts/promote-admin.js",
     "seed": "node scripts/seed-demo.js"
   },
   "dependencies": {

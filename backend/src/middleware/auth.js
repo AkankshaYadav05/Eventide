@@ -11,7 +11,9 @@ export async function requireAuth(req, res, next) {
     next();
   } catch { return res.status(401).json({ message: 'Invalid or expired token' }); }
 }
-export function requireAdmin(req, res, next) {
-  if (req.user?.role !== 'admin') return res.status(403).json({ message: 'Administrator access required' });
+export function requireOrganizer(req, res, next) {
+  if (req.user?.role !== 'organizer') {
+    return res.status(403).json({ message: 'Event organizer access required' });
+  }
   next();
 }

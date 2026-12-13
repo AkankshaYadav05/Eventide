@@ -14,7 +14,6 @@ import {
   Minus,
   Plus,
   Search,
-  ShieldCheck,
   Sparkles,
   Ticket,
   Trash2,
@@ -50,14 +49,16 @@ const categoryLabels = {
 function routeFor(pathname) {
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/') return { view: 'discover', authMode: null, eventId: null, editEventId: null };
-  if (path === '/admin/login') return { view: 'discover', authMode: 'adminSignin', eventId: null, editEventId: null };
-  if (path === '/login') return { view: 'discover', authMode: 'signin', eventId: null, editEventId: null };
-  if (path === '/register') return { view: 'discover', authMode: 'signup', eventId: null, editEventId: null };
+  if (path === '/organizer/login') return { view: 'auth', authMode: 'organizerSignin', eventId: null, editEventId: null };
+  if (path === '/organizer/register') return { view: 'auth', authMode: 'organizerSignup', eventId: null, editEventId: null };
+  if (path === '/login') return { view: 'auth', authMode: 'signin', eventId: null, editEventId: null };
+  if (path === '/register') return { view: 'auth', authMode: 'signup', eventId: null, editEventId: null };
+  if (path === '/dashboard') return { view: 'userDashboard', authMode: null, eventId: null, editEventId: null };
   if (path === '/bookings' || path === '/my-bookings') return { view: 'bookings', authMode: null, eventId: null, editEventId: null };
-  if (path === '/admin') return { view: 'adminDashboard', authMode: null, eventId: null, editEventId: null };
-  if (path === '/admin/events' || path === '/admin/events/new') return { view: 'adminEvents', authMode: null, eventId: null, editEventId: null };
-  const editMatch = path.match(/^\/admin\/events\/([^/]+)\/edit$/);
-  if (editMatch) return { view: 'adminEvents', authMode: null, eventId: null, editEventId: editMatch[1] };
+  if (path === '/organizer') return { view: 'organizerDashboard', authMode: null, eventId: null, editEventId: null };
+  if (path === '/organizer/events' || path === '/organizer/events/new') return { view: 'organizerEvents', authMode: null, eventId: null, editEventId: null };
+  const organizerEditMatch = path.match(/^\/organizer\/events\/([^/]+)\/edit$/);
+  if (organizerEditMatch) return { view: 'organizerEvents', authMode: null, eventId: null, editEventId: organizerEditMatch[1] };
   const eventMatch = path.match(/^\/events\/([^/]+)$/);
   if (eventMatch) return { view: 'discover', authMode: null, eventId: eventMatch[1], editEventId: null };
   return { view: 'notFound', authMode: null, eventId: null, editEventId: null };
@@ -87,10 +88,8 @@ function getErrorMessage(error, fallback) {
   if (/already cancelled/i.test(message)) return 'This booking is already cancelled.';
   if (/Booking not found/i.test(message)) return 'That booking could not be found.';
   if (/invalid login credentials|invalid email or password/i.test(message)) return 'That email and password combination was not recognized.';
-  if (/does not have administrator access/i.test(message)) {
-    return 'This account has attendee access, so it cannot open the admin dashboard. Register first, then have the project owner promote this email through the backend.';
-  }
-  if (/use the administrator sign-in page/i.test(message)) return 'This account has administrator access. Use the Admin sign-in option to continue.';
+  if (/does not have event organizer access/i.test(message)) return 'This account is for event attendees. Sign in with an organizer account to manage events.';
+  if (/attendee sign-in page/i.test(message)) return 'This account is for event organizers. Use the organizer sign-in page to continue.';
   if (/password of at least 8 characters/i.test(message)) return 'Choose a password with at least 8 characters.';
   if (/email is already registered/i.test(message)) return 'An account already exists for that email.';
   if (/unique value already exists/i.test(message)) return 'That event code is already in use.';
@@ -111,8 +110,9 @@ function App() {
   const [session, setSession] = useState(null);
   const [profile, setProfile] = useState(null);
   const [events, setEvents] = useState([]);
+  const [managedEvents, setManagedEvents] = useState([]);
   const [bookings, setBookings] = useState([]);
-  const [adminSummary, setAdminSummary] = useState(null);
+  const [organizerSummary, setOrganizerSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState(initialRoute.view);
   const [authMode, setAuthMode] = useState(initialRoute.authMode);
@@ -125,7 +125,7 @@ function App() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [adminForm, setAdminForm] = useState(emptyEvent);
+  const [eventForm, setEventForm] = useState(emptyEvent);
   const [editingEventId, setEditingEventId] = useState(null);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [routeEventId, setRouteEventId] = useState(initialRoute.eventId);
@@ -146,9 +146,23 @@ function App() {
     }
   };
 
+  const loadManagedEvents = async (activeSession = session) => {
+    if (!activeSession?.access_token || activeSession.user?.role !== 'organizer') {
+      setManagedEvents([]);
+      return;
+    }
+    try {
+      const { events: rows } = await api('/events/mine', { token: activeSession.access_token });
+      setManagedEvents(rows || []);
+    } catch (error) {
+      notify(getErrorMessage(error, 'Your managed events could not be loaded.'));
+    }
+  };
+
   const loadProfile = async (user) => {
     if (!user) { setProfile(null); return null; }
-    const nextProfile = { id: user.id, full_name: user.full_name || '', email: user.email, role: user.role || 'user' };
+    const role = ['user', 'organizer'].includes(user.role) ? user.role : 'user';
+    const nextProfile = { id: user.id, full_name: user.full_name || '', email: user.email, role };
     setProfile(nextProfile);
     return nextProfile;
   };
@@ -166,6 +180,7 @@ function App() {
   const refreshData = async () => {
     await loadEvents();
     if (session) await loadBookings(session);
+    if (session?.user?.role === 'organizer') await loadManagedEvents(session);
   };
 
   useEffect(() => {
@@ -186,13 +201,19 @@ function App() {
       if (!mounted) return;
       setSession(nextSession);
       await loadEvents();
-      if (nextSession) { await loadProfile(nextSession.user); await loadBookings(nextSession); }
+      if (nextSession) {
+        await loadProfile(nextSession.user);
+        await loadBookings(nextSession);
+        if (nextSession.user.role === 'organizer') await loadManagedEvents(nextSession);
+      }
       const currentPath = window.location.pathname;
-      if (nextSession && ['/', '/login', '/register', '/admin/login'].includes(currentPath)) {
-        const isAdmin = nextSession.user.role === 'admin';
-        setView(isAdmin ? 'adminDashboard' : 'discover');
+      if (nextSession && ['/', '/login', '/register', '/organizer/login', '/organizer/register'].includes(currentPath)) {
+        const role = nextSession.user.role;
+        const nextView = role === 'organizer' ? 'organizerDashboard' : 'userDashboard';
+        const nextPath = role === 'organizer' ? '/organizer' : '/dashboard';
+        setView(nextView);
         setAuthMode(null);
-        window.history.replaceState({}, '', isAdmin ? '/admin' : '/');
+        window.history.replaceState({}, '', nextPath);
       }
       if (mounted) setLoading(false);
     };
@@ -221,22 +242,22 @@ function App() {
   }, [events, loading, routeEventId]);
 
   useEffect(() => {
-    if (!routeEditEventId || loading) return;
-    const event = events.find((item) => item.id === routeEditEventId || item._id === routeEditEventId);
+    if (!routeEditEventId || loading || profile?.role !== 'organizer') return;
+    const event = [...events, ...managedEvents].find((item) => item.id === routeEditEventId || item._id === routeEditEventId);
     if (!event) {
       setView('notFound');
       return;
     }
     setEditingEventId(event.id);
-    setAdminForm({ ...event, starts_at: new Date(event.starts_at).toISOString().slice(0, 16) });
-  }, [events, loading, routeEditEventId]);
+    setEventForm({ ...event, starts_at: new Date(event.starts_at).toISOString().slice(0, 16) });
+  }, [events, managedEvents, loading, profile, routeEditEventId]);
 
   useEffect(() => {
-    if (view !== 'adminDashboard' || profile?.role !== 'admin' || !session?.access_token) return undefined;
+    if (view !== 'organizerDashboard' || profile?.role !== 'organizer' || !session?.access_token) return undefined;
     let active = true;
-    api('/admin/dashboard', { token: session.access_token })
-      .then((summary) => { if (active) setAdminSummary(summary); })
-      .catch((error) => { if (active) notify(getErrorMessage(error, 'Admin dashboard data could not be loaded.')); });
+    api('/organizer/dashboard', { token: session.access_token })
+      .then((summary) => { if (active) setOrganizerSummary(summary); })
+      .catch((error) => { if (active) notify(getErrorMessage(error, 'Dashboard data could not be loaded.')); });
     return () => { active = false; };
   }, [view, profile, session]);
 
@@ -278,8 +299,7 @@ function App() {
 
   const openBooking = (event) => {
     if (!session) {
-      setAuthMode('signin');
-      if (!['/bookings', '/admin'].includes(window.location.pathname)) window.history.pushState({}, '', '/login');
+      changeAuthMode('signin');
       notify('Sign in to reserve your place.');
       return;
     }
@@ -288,14 +308,20 @@ function App() {
 
   const changeAuthMode = (mode) => {
     setAuthMode(mode);
-    const path = mode === 'signup' ? '/register' : mode === 'adminSignin' ? '/admin/login' : '/login';
-    if (!['/bookings', '/admin'].includes(window.location.pathname)) window.history.pushState({}, '', path);
+    setView('auth');
+    const paths = {
+      signup: '/register',
+      organizerSignup: '/organizer/register',
+      organizerSignin: '/organizer/login',
+      signin: '/login'
+    };
+    const path = paths[mode] || '/login';
+    if (window.location.pathname !== path) window.history.pushState({}, '', path);
   };
 
   const openEventDetails = (event) => {
     setSelectedEvent(event);
     setRouteEventId(null);
-    setView('discover');
     window.history.pushState({}, '', `/events/${event.id}`);
   };
 
@@ -306,27 +332,30 @@ function App() {
   };
 
   const handleAuth = async ({ mode, name, email, password }) => {
-    const isSignup = mode === 'signup';
+    const isSignup = ['signup', 'organizerSignup'].includes(mode);
     const result = isSignup
-      ? await api('/auth/register', { method: 'POST', body: { name, email, password } })
-      : await api('/auth/login', { method: 'POST', body: { email, password, role: mode === 'adminSignin' ? 'admin' : 'user' } });
+      ? await api('/auth/register', { method: 'POST', body: { name, email, password, role: mode === 'organizerSignup' ? 'organizer' : 'user' } })
+      : await api('/auth/login', { method: 'POST', body: { email, password, role: mode === 'organizerSignin' ? 'organizer' : 'user' } });
     const nextSession = { access_token: result.token, user: result.user };
     localStorage.setItem('eventide_session', JSON.stringify(nextSession));
     setSession(nextSession);
     await loadProfile(result.user);
     await loadBookings(nextSession);
+    if (result.user.role === 'organizer') await loadManagedEvents(nextSession);
     setAuthMode(null);
-    if (['/login', '/register', '/admin/login'].includes(window.location.pathname)) {
-      setView(result.user.role === 'admin' ? 'adminDashboard' : 'discover');
-      window.history.replaceState({}, '', result.user.role === 'admin' ? '/admin' : '/');
+    if (['/login', '/register', '/organizer/login', '/organizer/register'].includes(window.location.pathname)) {
+      const nextView = result.user.role === 'organizer' ? 'organizerDashboard' : 'userDashboard';
+      const nextPath = result.user.role === 'organizer' ? '/organizer' : '/dashboard';
+      setView(nextView);
+      window.history.replaceState({}, '', nextPath);
     }
-    notify(isSignup ? 'Welcome to Eventide.' : 'Welcome back.');
+    notify(mode === 'organizerSignup' ? 'Your organizer account is ready.' : isSignup ? 'Welcome to Eventide.' : 'Welcome back.');
     return '';
   };
 
   const signOut = async () => {
     localStorage.removeItem('eventide_session');
-    setSession(null); setProfile(null); setBookings([]); setAdminSummary(null); setView('discover');
+    setSession(null); setProfile(null); setBookings([]); setManagedEvents([]); setOrganizerSummary(null); setView('discover');
     window.history.pushState({}, '', '/');
     notify('You have been signed out.');
   };
@@ -337,7 +366,7 @@ function App() {
       await api(`/events/${bookingEvent.id}/book`, { method: 'POST', token: session.access_token, body: { tickets } });
       setBookingEvent(null);
       await refreshData();
-      navigate('bookings');
+      navigate('userDashboard');
       notify('Your tickets are confirmed.');
     } catch (error) { notify(getErrorMessage(error, 'That booking could not be completed.')); }
   };
@@ -350,39 +379,44 @@ function App() {
     } catch (error) { notify(getErrorMessage(error, 'That booking could not be cancelled.')); }
   };
 
-  const updateAdminForm = (field, value) => setAdminForm((current) => ({ ...current, [field]: value }));
+  const updateEventForm = (field, value) => setEventForm((current) => ({ ...current, [field]: value }));
 
   const submitEvent = async (event) => {
     event.preventDefault();
-    const payload = { ...adminForm, ticket_price: Number(adminForm.ticket_price), total_seats: Number(adminForm.total_seats), seats_available: Number(adminForm.seats_available || adminForm.total_seats) };
+    const payload = { ...eventForm, ticket_price: Number(eventForm.ticket_price), total_seats: Number(eventForm.total_seats), seats_available: Number(eventForm.seats_available || eventForm.total_seats) };
     try {
       if (editingEventId) await api(`/events/${editingEventId}`, { method: 'PUT', token: session?.access_token, body: payload });
       else await api('/events', { method: 'POST', token: session?.access_token, body: payload });
-      setAdminForm(emptyEvent); setEditingEventId(null); await loadEvents();
-      if (window.location.pathname === '/admin/events/new' || /\/admin\/events\/[^/]+\/edit$/.test(window.location.pathname)) window.history.replaceState({}, '', '/admin/events');
+      setEventForm(emptyEvent); setEditingEventId(null); await loadEvents();
+      await loadManagedEvents();
+      if (/^\/organizer\/events\/(?:new|[^/]+\/edit)$/.test(window.location.pathname)) {
+        window.history.replaceState({}, '', '/organizer/events');
+      }
       notify(editingEventId ? 'Event updated.' : 'Event published.');
     } catch (error) { notify(getErrorMessage(error, 'The event could not be saved.')); }
   };
 
   const editEvent = (event) => {
     setEditingEventId(event.id);
-    setAdminForm({ ...event, starts_at: new Date(event.starts_at).toISOString().slice(0, 16) });
+    setEventForm({ ...event, starts_at: new Date(event.starts_at).toISOString().slice(0, 16) });
     setRouteEditEventId(event.id);
-    window.history.pushState({}, '', `/admin/events/${event.id}/edit`);
+    const basePath = '/organizer/events';
+    window.history.pushState({}, '', `${basePath}/${event.id}/edit`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const newEvent = () => {
-    setAdminForm(emptyEvent);
+    setEventForm(emptyEvent);
     setEditingEventId(null);
     setRouteEditEventId(null);
-    if (window.location.pathname !== '/admin/events/new') window.history.pushState({}, '', '/admin/events/new');
-    setView('adminEvents');
+    const basePath = '/organizer/events';
+    if (window.location.pathname !== `${basePath}/new`) window.history.pushState({}, '', `${basePath}/new`);
+    setView('organizerEvents');
   };
 
   const deleteEvent = async (eventId) => {
     if (!window.confirm('Archive this event? Booking history will be preserved.')) return;
-    try { await api(`/events/${eventId}`, { method: 'DELETE', token: session?.access_token }); await loadEvents(); notify('Event archived.'); }
+    try { await api(`/events/${eventId}`, { method: 'DELETE', token: session?.access_token }); await loadEvents(); await loadManagedEvents(); notify('Event archived.'); }
     catch (error) { notify(getErrorMessage(error, 'The event could not be deleted.')); }
   };
 
@@ -391,13 +425,19 @@ function App() {
       notify('Enter a whole number of at least one seat.');
       return false;
     }
-    try { await api(`/events/${event.id}/add-seats`, { method: 'POST', token: session?.access_token, body: { seats: amount } }); await loadEvents(); notify(`${amount} seats added.`); }
+    try { await api(`/events/${event.id}/add-seats`, { method: 'POST', token: session?.access_token, body: { seats: amount } }); await loadEvents(); await loadManagedEvents(); notify(`${amount} seats added.`); }
     catch (error) { notify(getErrorMessage(error, 'Seats could not be added.')); return false; }
     return true;
   };
 
   const navigate = (nextView, replace = false) => {
-    const paths = { discover: '/', bookings: '/bookings', admin: '/admin', adminDashboard: '/admin', adminEvents: '/admin/events' };
+    const paths = {
+      discover: '/',
+      userDashboard: '/dashboard',
+      bookings: '/bookings',
+      organizerDashboard: '/organizer',
+      organizerEvents: '/organizer/events'
+    };
     const nextPath = paths[nextView] || '/';
     if (replace) window.history.replaceState({}, '', nextPath);
     else if (window.location.pathname !== nextPath) window.history.pushState({}, '', nextPath);
@@ -411,13 +451,27 @@ function App() {
 
   useEffect(() => {
     if (loading) return;
-    if (view === 'bookings' && !session) setAuthMode('signin');
-    if (['adminDashboard', 'adminEvents'].includes(view) && !session) {
-      setView('discover');
-      setAuthMode('adminSignin');
-      window.history.replaceState({}, '', '/admin/login');
-    } else if (['adminDashboard', 'adminEvents'].includes(view) && profile?.role && profile.role !== 'admin') {
-      notify('Administrator access is required.');
+    if (view === 'bookings' && !session) {
+      setAuthMode('signin');
+      setView('auth');
+      window.history.replaceState({}, '', '/login');
+    }
+    if (view === 'userDashboard' && !session) {
+      setAuthMode('signin');
+      setView('auth');
+      window.history.replaceState({}, '', '/login');
+    } else if (view === 'userDashboard' && profile?.role === 'organizer') {
+      navigate('organizerDashboard', true);
+    }
+    if (['organizerDashboard', 'organizerEvents'].includes(view) && !session) {
+      setView('auth');
+      setAuthMode('organizerSignin');
+      window.history.replaceState({}, '', '/organizer/login');
+    } else if (view === 'organizerDashboard' && profile?.role && profile.role !== 'organizer') {
+      notify('Organizer access is required.');
+      navigate('discover', true);
+    } else if (view === 'organizerEvents' && profile?.role && profile.role !== 'organizer') {
+      notify('Event organizer access is required.');
       navigate('discover', true);
     }
   }, [loading, view, session, profile]);
@@ -430,19 +484,20 @@ function App() {
     <div className="app-shell">
       <header className="topbar">
         <div className="container nav-inner">
-          <button className="brand" onClick={() => navigate(profile?.role === 'admin' ? 'adminDashboard' : 'discover')} aria-label="Go to discover">
+          <button className="brand" onClick={() => navigate(profile?.role === 'organizer' ? 'organizerDashboard' : session ? 'userDashboard' : 'discover')} aria-label="Go to discover">
             <span className="brand-mark"><Ticket size={17} strokeWidth={2.5} /></span>
             eventide
           </button>
           <nav className={`nav-links ${mobileMenuOpen ? 'mobile-open' : ''}`}>
-            {profile?.role === 'admin' ? (
+            {profile?.role === 'organizer' ? (
               <>
-                <button className={`nav-link ${view === 'adminDashboard' ? 'active' : ''}`} onClick={() => navigate('adminDashboard')}>Dashboard</button>
-                <button className={`nav-link ${view === 'adminEvents' ? 'active' : ''}`} onClick={() => navigate('adminEvents')}>Manage events</button>
-                <button className="nav-link" onClick={() => navigate('discover')}>Storefront</button>
+                <button className={`nav-link ${view === 'organizerDashboard' ? 'active' : ''}`} onClick={() => navigate('organizerDashboard')}>Dashboard</button>
+                <button className={`nav-link ${view === 'organizerEvents' ? 'active' : ''}`} onClick={() => navigate('organizerEvents')}>My events</button>
+                <button className="nav-link" onClick={() => navigate('discover')}>Discover</button>
               </>
             ) : (
               <>
+                {session && <button className={`nav-link ${view === 'userDashboard' ? 'active' : ''}`} onClick={() => navigate('userDashboard')}>Dashboard</button>}
                 <button className={`nav-link ${view === 'discover' ? 'active' : ''}`} onClick={() => navigate('discover')}>Discover</button>
                 <button className={`nav-link ${view === 'bookings' ? 'active' : ''}`} onClick={() => navigate('bookings')}>My bookings {session && activeBookingCount > 0 && <span className="booking-count">{activeBookingCount}</span>}</button>
               </>
@@ -457,7 +512,7 @@ function App() {
             ) : (
               <>
                 <button className="btn btn-secondary btn-sm" onClick={() => changeAuthMode('signin')}><LogIn size={14} /> Sign in</button>
-                <button className="btn btn-ghost btn-sm admin-signin-link" onClick={() => changeAuthMode('adminSignin')}><ShieldCheck size={14} /> Admin</button>
+                <button className="btn btn-ghost btn-sm" onClick={() => changeAuthMode('organizerSignup')}><Plus size={14} /> Host events</button>
                 <button className="btn btn-primary btn-sm" onClick={() => changeAuthMode('signup')}>Join Eventide</button>
               </>
             )}
@@ -467,6 +522,8 @@ function App() {
       </header>
 
       <main>
+        {view === 'auth' && authMode && <AuthModal mode={authMode} standalone onModeChange={changeAuthMode} onClose={() => navigate('discover', true)} onSubmit={handleAuth} />}
+        {view === 'userDashboard' && profile?.role === 'user' && <AttendeeDashboard name={currentName} events={events} bookings={bookings} onBook={openBooking} onDetails={openEventDetails} onCancel={cancelBooking} onDiscover={() => navigate('discover')} />}
         {view === 'discover' && (
           <>
             <section className="hero">
@@ -505,20 +562,19 @@ function App() {
                 <select className="field select filter-control" value={sortBy} onChange={(event) => setSortBy(event.target.value)} aria-label="Sort events"><option value="date">Soonest</option><option value="price">Price: low to high</option><option value="availability">Fewest seats left</option></select>
                 {filtersActive && <button className="clear-filter" onClick={clearFilters}>Clear</button>}
               </div>
-              {filteredEvents.length ? <div className="event-grid">{filteredEvents.map((event) => <EventCard key={event.id} event={event} onBook={openBooking} onDetails={openEventDetails} />)}</div> : events.length === 0 ? <div className="empty-state"><CalendarDays size={26} /><strong>No upcoming events yet.</strong><p className="mt-2 text-xs">Events published by an administrator will appear here, ready to book.</p></div> : <div className="empty-state"><Search size={26} /><strong>No events match those filters.</strong><p className="mt-2 text-xs">Try widening your search or choosing another category.</p><button className="btn btn-secondary btn-sm mt-4" onClick={clearFilters}>Reset filters</button></div>}
+              {filteredEvents.length ? <div className="event-grid">{filteredEvents.map((event) => <EventCard key={event.id} event={event} onBook={openBooking} onDetails={openEventDetails} />)}</div> : events.length === 0 ? <div className="empty-state"><CalendarDays size={26} /><strong>No upcoming events yet.</strong><p className="mt-2 text-xs">Events created by organizers will appear here, ready to book.</p></div> : <div className="empty-state"><Search size={26} /><strong>No events match those filters.</strong><p className="mt-2 text-xs">Try widening your search or choosing another category.</p><button className="btn btn-secondary btn-sm mt-4" onClick={clearFilters}>Reset filters</button></div>}
             </section>
           </>
         )}
 
         {view === 'bookings' && <BookingsPage bookings={bookings} onCancel={cancelBooking} onDiscover={() => navigate('discover')} />}
-        {view === 'adminDashboard' && profile?.role === 'admin' && <AdminDashboard summary={adminSummary} events={adminSummary?.upcomingEvents || events} onManageEvents={() => navigate('adminEvents')} onNewEvent={newEvent} />}
-        {view === 'adminEvents' && profile?.role === 'admin' && <AdminPage events={events} form={adminForm} editingEventId={editingEventId} onChange={updateAdminForm} onSubmit={submitEvent} onNew={newEvent} onEdit={editEvent} onDelete={deleteEvent} onAddSeats={addSeats} onReset={() => { setAdminForm(emptyEvent); setEditingEventId(null); setRouteEditEventId(null); window.history.replaceState({}, '', '/admin/events'); }} />}
+        {view === 'organizerDashboard' && profile?.role === 'organizer' && <OrganizerDashboard summary={organizerSummary} events={organizerSummary?.upcomingEvents || managedEvents} onManageEvents={() => navigate('organizerEvents')} onNewEvent={newEvent} />}
+        {view === 'organizerEvents' && profile?.role === 'organizer' && <OrganizerPage events={managedEvents} form={eventForm} editingEventId={editingEventId} onChange={updateEventForm} onSubmit={submitEvent} onNew={newEvent} onEdit={editEvent} onDelete={deleteEvent} onAddSeats={addSeats} onReset={() => { setEventForm(emptyEvent); setEditingEventId(null); setRouteEditEventId(null); window.history.replaceState({}, '', '/organizer/events'); }} />}
         {view === 'notFound' && <section className="container page-header"><div className="eyebrow"><span className="eyebrow-dot" /> Lost in the crowd</div><h1 className="display">That page isn't here.</h1><p>Try heading back to discover the next event worth showing up for.</p><button className="btn btn-primary mt-6" onClick={() => navigate('discover')}>Explore events <ArrowRight size={15} /></button></section>}
       </main>
 
       <footer className="footer"><div className="container footer-inner"><span>© 2027 Eventide. Make time for what matters.</span><span className="mono">EVERY NIGHT IS A STORY</span></div></footer>
 
-      {authMode && <AuthModal mode={authMode} onModeChange={changeAuthMode} onClose={() => { setAuthMode(null); if (['/login', '/register', '/admin/login'].includes(window.location.pathname) || (!session && view === 'bookings')) navigate('discover', true); }} onSubmit={handleAuth} />}
       {selectedEvent && <EventDetailsModal event={selectedEvent} onClose={closeEventDetails} onBook={(event) => { closeEventDetails(); openBooking(event); }} />}
       {bookingEvent && <BookingModal event={bookingEvent} onClose={() => setBookingEvent(null)} onConfirm={confirmBooking} />}
       {toast && <div className="toast"><Check size={16} /> {toast}</div>}
@@ -550,6 +606,56 @@ function EventDetailsModal({ event, onClose, onBook }) {
   return <div className="overlay" onMouseDown={(mouseEvent) => mouseEvent.target === mouseEvent.currentTarget && onClose()}><div className="modal modal-wide detail-modal"><button className="modal-close" onClick={onClose} aria-label="Close"><X size={17} /></button><div className={`detail-art art-${event.visual_key}`}><span className="pill">{categoryLabels[event.category]}</span><span className="mono">{event.event_code}</span><div className="detail-art-date"><strong>{formatDate(event.starts_at, { day: '2-digit' })}</strong><span>{formatDate(event.starts_at, { month: 'long', year: 'numeric' })}</span></div></div><div className="detail-content"><div className="eyebrow"><Sparkles size={14} /> Worth showing up for</div><h2>{event.name}</h2><p className="modal-subtitle">{event.description}</p><div className="detail-facts"><div><CalendarDays size={16} /><span>{formatLongDate(event.starts_at)}</span></div><div><Clock3 size={16} /><span>{formatTime(event.starts_at)}</span></div><div><MapPin size={16} /><span>{event.venue}</span></div></div><div className="capacity-block"><div><strong>{isSoldOut ? 'Sold out' : `${event.seats_available} seats remaining`}</strong><span>{event.total_seats} total seats</span></div><div className="capacity-track"><span style={{ width: `${remainingPercent}%` }} /></div></div><div className="modal-footer"><div className="detail-price"><span>Tickets from</span><strong>{formatCurrency(event.ticket_price)}</strong></div><button className="btn btn-primary" disabled={unavailable} onClick={() => onBook(event)}>{isSoldOut ? 'Sold out' : hasStarted ? 'Event started' : 'Choose tickets'} <ArrowRight size={15} /></button></div></div></div></div>;
 }
 
+function AttendeeDashboard({ name, events, bookings, onBook, onDetails, onCancel, onDiscover }) {
+  const confirmedBookings = bookings.filter((booking) => booking.status === 'confirmed');
+  const reservedTickets = confirmedBookings.reduce((total, booking) => total + Number(booking.tickets), 0);
+
+  return (
+    <section className="container page-header attendee-dashboard">
+      <div className="attendee-dashboard-heading">
+        <div>
+          <div className="eyebrow"><span className="eyebrow-dot" /> Your Eventide</div>
+          <h1 className="display">Welcome back{name ? `, ${name.split(' ')[0]}` : ''}.</h1>
+          <p>Discover an event, book your tickets, and keep all your plans together.</p>
+        </div>
+        <button className="btn btn-primary" onClick={onDiscover}>Explore all events <ArrowRight size={14} /></button>
+      </div>
+
+      <div className="attendee-dashboard-stats">
+        <div className="stat-card"><span className="stat-label">Upcoming events</span><strong className="stat-value">{events.length}</strong><span className="stat-note">ready to discover</span></div>
+        <div className="stat-card"><span className="stat-label">Active bookings</span><strong className="stat-value">{confirmedBookings.length}</strong><span className="stat-note">confirmed plans</span></div>
+        <div className="stat-card"><span className="stat-label">Tickets reserved</span><strong className="stat-value">{reservedTickets}</strong><span className="stat-note">across your bookings</span></div>
+      </div>
+
+      <section className="attendee-dashboard-section">
+        <div className="section-head">
+          <div><p className="section-kicker">Find your next plan</p><h2 className="section-title">Upcoming events</h2></div>
+          <button className="section-link" onClick={onDiscover}>Browse events <ArrowRight size={14} /></button>
+        </div>
+        {events.length ? (
+          <div className="event-grid">
+            {events.map((event) => <EventCard key={event.id} event={event} onBook={onBook} onDetails={onDetails} />)}
+          </div>
+        ) : (
+          <div className="empty-state"><CalendarDays size={26} /><strong>No upcoming events yet.</strong><p className="mt-2 text-xs">Events published by organizers will appear here, ready to book.</p></div>
+        )}
+      </section>
+
+      <section className="attendee-dashboard-section">
+        <div className="section-head">
+          <div><p className="section-kicker">Your plans</p><h2 className="section-title">All my bookings</h2></div>
+          <span className="mono text-xs text-[var(--ink-600)]">{bookings.length} total</span>
+        </div>
+        {bookings.length ? (
+          <div className="booking-list">{bookings.map((booking) => <BookingRow key={booking.id} booking={booking} onCancel={onCancel} />)}</div>
+        ) : (
+          <div className="empty-state"><Ticket size={26} /><strong>Your bookings will show up here.</strong><p className="mt-2 text-xs">Choose an event above and reserve tickets to get started.</p></div>
+        )}
+      </section>
+    </section>
+  );
+}
+
 function BookingsPage({ bookings, onCancel, onDiscover }) {
   const confirmedCount = bookings.filter((booking) => booking.status === 'confirmed').length;
   const ticketCount = bookings.reduce((total, booking) => total + (booking.status === 'confirmed' ? Number(booking.tickets) : 0), 0);
@@ -570,7 +676,7 @@ function BookingRow({ booking, onCancel }) {
   return <div className="booking-row"><div className="booking-icon"><Ticket size={21} /></div><div><h3>{event?.name || 'Event booking'}</h3><p>{event?.venue} · {event?.starts_at && formatLongDate(event.starts_at)} at {event?.starts_at && formatTime(event.starts_at)}</p></div><div className="booking-meta"><strong>{booking.tickets} {booking.tickets === 1 ? 'ticket' : 'tickets'}</strong><span>{formatCurrency(booking.total_price)}</span></div><div className="text-right"><span className={`status ${booking.status === 'cancelled' ? 'cancelled' : ''}`}>{booking.status}</span>{canCancel && <button className="btn btn-ghost btn-sm mt-2" onClick={() => onCancel(booking.id)}>Cancel booking</button>}</div></div>;
 }
 
-function AdminDashboard({ summary, events, onManageEvents, onNewEvent }) {
+function OrganizerDashboard({ summary, events, onManageEvents, onNewEvent }) {
   const stats = summary?.stats;
   const metrics = [
     { label: 'Upcoming events', value: stats?.upcomingEvents, note: 'currently published' },
@@ -583,9 +689,9 @@ function AdminDashboard({ summary, events, onManageEvents, onNewEvent }) {
     <section className="container page-header admin-dashboard">
       <div className="admin-dashboard-heading">
         <div>
-          <div className="eyebrow"><ShieldCheck size={14} /> Eventide operations</div>
-          <h1 className="display">Admin dashboard</h1>
-          <p>Manage your event calendar, track capacity, and keep every experience running smoothly.</p>
+          <div className="eyebrow"><CalendarDays size={14} /> Organizer workspace</div>
+          <h1 className="display">Your organizer dashboard</h1>
+          <p>Create and manage your events, track ticket capacity, and follow your bookings.</p>
         </div>
         <div className="admin-dashboard-actions">
           <button className="btn btn-secondary" onClick={onManageEvents}>Manage events <ArrowRight size={14} /></button>
@@ -640,7 +746,7 @@ function AdminDashboard({ summary, events, onManageEvents, onNewEvent }) {
   );
 }
 
-function AdminPage({ events, form, editingEventId, onChange, onSubmit, onNew, onEdit, onDelete, onAddSeats, onReset }) {
+function OrganizerPage({ events, form, editingEventId, onChange, onSubmit, onNew, onEdit, onDelete, onAddSeats, onReset }) {
   const [seatEvent, setSeatEvent] = useState(null);
   const [seatCount, setSeatCount] = useState('50');
   const [seatError, setSeatError] = useState('');
@@ -666,8 +772,8 @@ function AdminPage({ events, form, editingEventId, onChange, onSubmit, onNew, on
 
   return (
     <section className="container page-header">
-      <div className="eyebrow"><ShieldCheck size={14} /> Private workspace</div>
-      <h1 className="display">Event management</h1>
+      <div className="eyebrow"><CalendarDays size={14} /> Organizer workspace</div>
+      <h1 className="display">Manage your events</h1>
       <p>Create, update, and manage ticket inventory for your upcoming events.</p>
       <div className="admin-stats">
         <div className="stat-card"><span className="stat-label">Upcoming events</span><strong className="stat-value">{events.length}</strong><span className="stat-note">published on Eventide</span></div>
@@ -693,7 +799,7 @@ function AdminPage({ events, form, editingEventId, onChange, onSubmit, onNew, on
           </form>
         </div>
         <div className="panel">
-          <div className="mb-5 flex items-start justify-between gap-4"><div><h2 className="mb-1">Calendar</h2><p className="m-0 text-xs text-[var(--ink-600)]">{events.length} upcoming events</p></div><div className="flex items-center gap-2"><span className="pill bg-[var(--paper-100)] text-[var(--primary-700)]">Live</span><button className="btn btn-primary btn-sm" type="button" onClick={onNew}>New event <Plus size={13} /></button></div></div>
+          <div className="mb-5 flex items-start justify-between gap-4"><div><h2 className="mb-1">Calendar</h2><p className="m-0 text-xs text-[var(--ink-600)]">{events.length} active events</p></div><div className="flex items-center gap-2"><span className="pill bg-[var(--paper-100)] text-[var(--primary-700)]">Live</span><button className="btn btn-primary btn-sm" type="button" onClick={onNew}>New event <Plus size={13} /></button></div></div>
           <div className="admin-event-list">{events.length ? events.map((event) => <div className="admin-event" key={event.id}><div><h3>{event.name}</h3><p>{formatDate(event.starts_at, { month: 'short', day: 'numeric', year: 'numeric' })} · {event.seats_available}/{event.total_seats} seats</p></div><div className="admin-actions"><button className="btn btn-secondary btn-sm" onClick={() => { setSeatEvent(event); setSeatCount('50'); setSeatError(''); }}><Plus size={13} /> Seats</button><button className="btn btn-ghost btn-sm" onClick={() => onEdit(event)} aria-label={`Edit ${event.name}`}><Edit3 size={14} /></button><button className="btn btn-ghost btn-sm" onClick={() => onDelete(event.id)} aria-label={`Delete ${event.name}`}><Trash2 size={14} /></button></div></div>) : <div className="empty-state"><CalendarDays size={24} /><strong>No upcoming events yet.</strong><p>Publish your first event to start the calendar.</p></div>}</div>
         </div>
       </div>
@@ -702,16 +808,15 @@ function AdminPage({ events, form, editingEventId, onChange, onSubmit, onNew, on
   );
 }
 
-function AuthModal({ mode, onModeChange, onClose, onSubmit }) {
+function AuthModal({ mode, onModeChange, onClose, onSubmit, standalone = false }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const isSignup = mode === 'signup';
-  const isAdminLogin = mode === 'adminSignin';
-
+  const isSignup = ['signup', 'organizerSignup'].includes(mode);
+  const isOrganizer = ['organizerSignup', 'organizerSignin'].includes(mode);
   const submit = async (event) => {
     event.preventDefault();
     setError('');
@@ -727,7 +832,35 @@ function AuthModal({ mode, onModeChange, onClose, onSubmit }) {
     }
   };
 
-  return <div className="overlay" onMouseDown={(event) => event.target === event.currentTarget && onClose()}><div className="modal"><button className="modal-close" onClick={onClose} aria-label="Close"><X size={17} /></button><div className="brand mb-6"><span className="brand-mark"><Ticket size={17} /></span> eventide</div><h2>{isSignup ? 'Make yourself at home.' : isAdminLogin ? 'Administrator sign in.' : 'Welcome back.'}</h2><p className="modal-subtitle">{isSignup ? 'Create an account to reserve the moments you want to remember.' : isAdminLogin ? 'Sign in to manage events and ticket availability.' : 'Sign in to see your bookings and reserve your next experience.'}</p><div className="auth-tabs"><button className={`auth-tab ${!isSignup ? 'active' : ''}`} onClick={() => { onModeChange('signin'); setError(''); setMessage(''); }}>Sign in</button><button className={`auth-tab ${isSignup ? 'active' : ''}`} onClick={() => { onModeChange('signup'); setError(''); setMessage(''); }}>Create account</button></div><form className="form-stack" onSubmit={submit}>{isSignup && <label className="form-label">Your name<input className="field" value={name} onChange={(event) => setName(event.target.value)} placeholder="Alex Morgan" required /></label>}<label className="form-label">Email address<input className="field" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required /></label><label className="form-label">Password<input className="field" type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="8+ characters" minLength="8" required /></label>{error && <p className="form-error">{error}</p>}{message && <p className="rounded-lg bg-[var(--paper-100)] px-3 py-2 text-[11px] text-[var(--success-400)]">{message}</p>}<button className="btn btn-primary mt-2 w-full" disabled={submitting}>{submitting ? 'Please wait...' : isSignup ? 'Create my account' : isAdminLogin ? 'Sign in to admin' : 'Sign in'} <ArrowRight size={14} /></button></form><p className="modal-note">{isAdminLogin ? <>Admin access is assigned by the project owner. Register your account first, set <code>ADMIN_EMAIL</code> in <code>backend/.env</code>, then run <code>npm --prefix backend run make-admin</code>.</> : 'Your account keeps your tickets and plans in sync.'}</p><button className="auth-switch" onClick={() => { onModeChange(isAdminLogin ? 'signin' : 'adminSignin'); setError(''); setMessage(''); }}>{isAdminLogin ? 'Sign in as an attendee' : 'Administrator? Sign in to the studio'}</button></div></div>;
+  return (
+    <div className={standalone ? 'auth-page-shell' : 'overlay'} onMouseDown={(event) => !standalone && event.target === event.currentTarget && onClose()}>
+      <div className={`modal ${standalone ? 'auth-page-card' : ''}`}>
+        <button className="modal-close" onClick={onClose} aria-label="Close"><X size={17} /></button>
+        <div className="brand mb-6"><span className="brand-mark"><Ticket size={17} /></span> eventide</div>
+        <div className="eyebrow">{isOrganizer ? 'Event organizer' : 'Attendee account'}</div>
+        <h2 className="mt-3">{isSignup ? `Create your ${isOrganizer ? 'organizer' : 'attendee'} account.` : isOrganizer ? 'Welcome back, organizer.' : 'Welcome back.'}</h2>
+        <p className="modal-subtitle">{isSignup ? isOrganizer ? 'Publish events, manage ticket inventory, and track bookings for events you create.' : 'Create an account to discover events and manage your bookings.' : isOrganizer ? 'Sign in to create and manage your own events.' : 'Sign in to explore events, reserve tickets, and manage your bookings.'}</p>
+        <form className="form-stack" onSubmit={submit}>
+          {isSignup && <label className="form-label">Your name<input className="field" value={name} onChange={(event) => setName(event.target.value)} placeholder="Alex Morgan" required /></label>}
+          <label className="form-label">Email address<input className="field" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required /></label>
+          <label className="form-label">Password<input className="field" type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="8+ characters" minLength="8" required /></label>
+          {error && <p className="form-error">{error}</p>}
+          {message && <p className="rounded-lg bg-[var(--paper-100)] px-3 py-2 text-[11px] text-[var(--success-400)]">{message}</p>}
+          <button className="btn btn-primary mt-2 w-full" disabled={submitting}>{submitting ? 'Please wait...' : isSignup ? `Create ${isOrganizer ? 'organizer' : 'attendee'} account` : 'Sign in'} <ArrowRight size={14} /></button>
+        </form>
+        <p className="modal-note">{isOrganizer ? 'Organizer permissions apply only to events you create.' : 'Your account keeps your tickets and plans in sync.'}</p>
+        <button className="auth-switch" onClick={() => {
+          setError('');
+          setMessage('');
+          onModeChange(isOrganizer ? isSignup ? 'organizerSignin' : 'organizerSignup' : isSignup ? 'signin' : 'signup');
+        }}>
+          {isOrganizer ? isSignup ? 'Already an organizer? Sign in' : 'New to hosting? Create an organizer account' : isSignup ? 'Already have an attendee account? Sign in' : 'New to Eventide? Create an attendee account'}
+        </button>
+        {!isOrganizer && <button className="auth-switch" onClick={() => { setError(''); setMessage(''); onModeChange(isSignup ? 'organizerSignup' : 'organizerSignin'); }}>{isSignup ? 'Want to host events? Create an organizer account' : 'Event organizer? Sign in here'}</button>}
+        {isOrganizer && <button className="auth-switch" onClick={() => { setError(''); setMessage(''); onModeChange(isSignup ? 'signup' : 'signin'); }}>Attending events instead? {isSignup ? 'Create an attendee account' : 'Sign in as an attendee'}</button>}
+      </div>
+    </div>
+  );
 }
 
 function BookingModal({ event, onClose, onConfirm }) {

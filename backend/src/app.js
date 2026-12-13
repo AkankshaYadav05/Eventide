@@ -4,7 +4,7 @@ import helmet from 'helmet';
 import authRoutes from './routes/auth.js';
 import eventRoutes from './routes/events.js';
 import bookingRoutes from './routes/bookings.js';
-import adminRoutes from './routes/admin.js';
+import organizerRoutes from './routes/organizer.js';
 const app = express();
 const configuredOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
   .split(',')
@@ -24,7 +24,7 @@ app.use(cors({
 app.use(express.json({ limit: '1mb' }));
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 app.use('/api/auth', authRoutes);
-app.use('/api/admin', adminRoutes);
+app.use('/api/organizer', organizerRoutes);
 app.use('/api/events', eventRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use((req, res) => res.status(404).json({ message: 'Route not found' }));

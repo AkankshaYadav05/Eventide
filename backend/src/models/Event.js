@@ -10,6 +10,7 @@ const eventSchema = new mongoose.Schema({
   seats_available: { type: Number, required: true, min: 0, validate: Number.isInteger },
   description: { type: String, default: '' },
   visual_key: { type: String, default: 'midnight' },
+  created_by: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },
   deleted_at: { type: Date, default: null }
 }, { toJSON: { virtuals: true }, toObject: { virtuals: true }, timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } });
 eventSchema.index({ starts_at: 1, category: 1 });

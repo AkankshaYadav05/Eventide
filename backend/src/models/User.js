@@ -3,6 +3,6 @@ const userSchema = new mongoose.Schema({
   full_name: { type: String, required: true, trim: true, maxlength: 100 },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   password: { type: String, required: true, select: false },
-  role: { type: String, enum: ['user', 'admin'], default: 'user' }
+  role: { type: String, enum: ['user', 'organizer'], default: 'user' }
 }, { toJSON: { virtuals: true }, toObject: { virtuals: true }, timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } });
 export default mongoose.model('User', userSchema);

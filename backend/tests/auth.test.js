@@ -27,31 +27,60 @@ describe('authentication API', () => {
     const response = await request(app).post('/api/auth/register').send({ name: 'Alex 2', email: 'alex@example.com', password: 'strong-pass-123' });
     expect(response.status).toBe(409);
   });
+  test('allows self-service organizer registration but rejects any third role', async () => {
+    const organizer = await request(app).post('/api/auth/register').send({
+      name: 'Event Host',
+      email: 'host@example.com',
+      password: 'strong-pass-123',
+      role: 'organizer'
+    });
+    const invalidRole = await request(app).post('/api/auth/register').send({
+      name: 'Invalid Role',
+      email: 'invalid-role@example.com',
+      password: 'strong-pass-123',
+      role: 'admin'
+    });
+
+    expect(organizer.status).toBe(201);
+    expect(organizer.body.user.role).toBe('organizer');
+    expect(invalidRole.status).toBe(400);
+    expect(await User.exists({ email: 'invalid-role@example.com' })).toBe(false);
+  });
+  test('allows organizers to sign in only through the organizer role', async () => {
+    await request(app).post('/api/auth/register').send({
+      name: 'Event Host',
+      email: 'host@example.com',
+      password: 'strong-pass-123',
+      role: 'organizer'
+    });
+
+    const organizerLogin = await request(app).post('/api/auth/login').send({
+      email: 'host@example.com',
+      password: 'strong-pass-123',
+      role: 'organizer'
+    });
+    const attendeeLogin = await request(app).post('/api/auth/login').send({
+      email: 'host@example.com',
+      password: 'strong-pass-123',
+      role: 'user'
+    });
+
+    expect(organizerLogin.status).toBe(200);
+    expect(organizerLogin.body.user.role).toBe('organizer');
+    expect(attendeeLogin.status).toBe(403);
+  });
   test('rejects invalid credentials', async () => {
     const response = await request(app).post('/api/auth/login').send({ email: 'nobody@example.com', password: 'wrong-password' });
     expect(response.status).toBe(401);
   });
-  test('requires an administrator role for administrator sign-in', async () => {
-    await request(app).post('/api/auth/register').send({ name: 'Alex', email: 'alex@example.com', password: 'strong-pass-123' });
-
-    const attendeeAttempt = await request(app).post('/api/auth/login').send({
+  test('rejects login attempts using an unsupported role', async () => {
+    const response = await request(app).post('/api/auth/login').send({
       email: 'alex@example.com',
       password: 'strong-pass-123',
       role: 'admin'
     });
 
-    expect(attendeeAttempt.status).toBe(403);
-    expect(attendeeAttempt.body.message).toBe('This account does not have administrator access');
-
-    await User.updateOne({ email: 'alex@example.com' }, { role: 'admin' });
-    const adminAttempt = await request(app).post('/api/auth/login').send({
-      email: 'alex@example.com',
-      password: 'strong-pass-123',
-      role: 'admin'
-    });
-
-    expect(adminAttempt.status).toBe(200);
-    expect(adminAttempt.body.user.role).toBe('admin');
-    expect(adminAttempt.body.token).toBeTruthy();
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe('Role must be user or organizer');
   });
 });

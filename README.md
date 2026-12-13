@@ -1,182 +1,231 @@
 # Eventide — Event Ticket Booking System
 
-A full-stack event discovery and ticket-booking application. The frontend uses React, Vite and Tailwind CSS. The REST API uses Node.js, Express and MongoDB/Mongoose.
-
-> **Assessment status:** This repository is an improved implementation based on the supplied Bolt project. Automated tests are included but have not been executed in this environment. Do not treat the test suite as passing until you run it locally and record the actual output. The original Bolt project used Supabase; the app has been migrated in source to the Express/MongoDB API. You must configure your own database and verify the complete integration before submission.
+Eventide is a full-stack event discovery and ticket-booking SPA with two account types: attendees, who find and book upcoming events, and organizers, who publish and manage their own events.
 
 ## Features
 
-- User registration and login with bcrypt password hashing and JWT authentication.
-- Role-based admin authorization; public registration always creates a normal user.
-- Upcoming event listing, event search, category/date/venue/name/price filters.
-- Admin event creation, editing, archiving and seat additions.
-- Ticket booking with whole-number validation, inventory protection and price snapshots.
-- Booking history and owner-only cancellation before event start.
-- Booking/cancellation transactions to protect seat inventory from concurrent updates.
-- Responsive React interface with INR price formatting and direct routes for discovery, event details, sign in, registration, bookings, and the admin workspace.
+### Attendees
+
+- Register and sign in with email and password.
+- Browse upcoming events and filter by name, venue, category, dates, and price.
+- View event details and book available tickets.
+- Use the attendee dashboard to browse upcoming events, book tickets, and review all personal bookings.
+- Cancel eligible bookings before an event starts.
+
+### Event organizers
+
+- Register through `/organizer/register` and sign in at `/organizer/login`.
+- Create, edit, archive, and add seats to events through `/organizer/events`.
+- See event and booking metrics for events they own on `/organizer`.
+- Organizer ownership is enforced by the API; organizers cannot modify another organizer's events.
+- Their events appear in the public event catalogue and attendees can book them.
+- Existing legacy admin accounts are downgraded to organizer access when the API starts.
+
+### API and data
+
+- Express REST API backed by MongoDB and Mongoose.
+- JWT authentication and role-based authorization.
+- Transactional ticket booking and cancellation to protect seat inventory.
+- Ticket price and total are saved on each booking.
+- Search supports event name, venue, category, date range, and price range.
 
 ## Technology
 
-- Frontend: React 18, Vite, Tailwind CSS, Lucide icons, Fetch API.
-- Backend: Node.js (ES modules), Express, Mongoose, MongoDB Atlas.
+- Frontend: React 18, Vite, Tailwind CSS, Lucide React, Fetch API.
+- Backend: Node.js 20+, Express, Mongoose, MongoDB.
 - Security: JWT, bcryptjs, Helmet, CORS, express-rate-limit.
-- Testing: Jest, Supertest, MongoDB Memory Server / replica set.
+- Tests: Jest, Supertest, MongoDB Memory Server.
 
-## Repository layout
+## Requirements
 
-```text
-project/
-├── backend/
-│   ├── src/config/          # MongoDB connection
-│   ├── src/models/          # User, Event, Booking
-│   ├── src/middleware/      # JWT and admin guards
-│   ├── src/routes/          # REST API routes
-│   ├── src/services/        # Transactional booking logic
-│   ├── scripts/             # Demo seed and admin provisioning
-│   └── tests/               # API and business-rule tests
-├── src/                     # React SPA
-├── prompts/                 # Add complete, unedited AI session exports
-├── screenshots/             # Add genuine application screenshots
-├── .env.example
-└── README.md
+- Node.js 20 or newer and npm.
+- MongoDB Atlas or a local MongoDB replica set. Booking and cancellation use MongoDB transactions, which require a replica set; a standalone MongoDB server is insufficient.
+
+## Run locally
+
+### 1. Configure environment variables
+
+From the project root, copy the example files:
+
+```powershell
+Copy-Item .env.example .env
+Copy-Item backend\.env.example backend\.env
 ```
 
-## Prerequisites
+On macOS/Linux, use `cp .env.example .env` and `cp backend/.env.example backend/.env`.
 
-- Node.js 20 or newer.
-- MongoDB Atlas cluster configured as a replica set (Atlas provides this), or a local replica-set MongoDB deployment. Transactions do not work on a standalone MongoDB server.
-- npm.
+Set these values in `backend/.env`:
 
-## Environment setup
+| Variable | Description |
+|---|---|
+| `PORT` | API port; defaults to `5000`. |
+| `MONGODB_URI` | Connection string for a MongoDB replica set. |
+| `JWT_SECRET` | Random secret of at least 32 characters. Do not commit it. |
+| `CLIENT_ORIGIN` | Comma-separated frontend origins allowed by the API, normally `http://localhost:5173`. |
 
-1. Copy `.env.example` to `.env` in the project root and set `VITE_API_URL`.
-2. Create `backend/.env` from `backend/.env.example` and set `MONGODB_URI`, a long random `JWT_SECRET` (at least 32 characters), and `CLIENT_ORIGIN`.
-3. Never commit `.env` or database credentials.
-
-Example frontend `.env`:
+Set `VITE_API_URL` in the root `.env` to the API base URL:
 
 ```env
 VITE_API_URL=http://localhost:5000/api
 ```
 
-Example backend `.env`:
+Never commit `.env` files or real credentials. The example MongoDB URI is a placeholder and must be replaced.
 
-```env
-PORT=5000
-MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>/<database>?retryWrites=true&w=majority
-JWT_SECRET=<long-random-secret-at-least-32-characters>
-CLIENT_ORIGIN=http://localhost:5173
+### 2. Install dependencies
+
+Run these commands from the project root:
+
+```powershell
+npm install
+npm --prefix backend install
 ```
 
-## Install and run
+### 3. Start the API and frontend
 
-Terminal 1 — backend:
+In terminal 1, from the project root:
 
-```bash
-cd backend
-npm install
+```powershell
+npm --prefix backend run dev
+```
+
+In terminal 2, from the project root:
+
+```powershell
 npm run dev
 ```
 
-Terminal 2 — frontend (from repository root):
+Open the Vite URL printed in the terminal (normally `http://localhost:5173`). Check the API at `http://localhost:5000/api/health`.
 
-```bash
-npm install
-npm run dev
+## Demo events and organizer accounts
+
+### Load demo events (optional)
+
+After configuring `backend/.env` and connecting to MongoDB, run:
+
+```powershell
+npm --prefix backend run seed
 ```
 
-Open the Vite URL, normally `http://localhost:5173`. Check API health at `http://localhost:5000/api/health`.
+The seed script inserts its demo events if their event codes do not already exist. It does not replace existing events.
 
-## Demo data and admin account
+Anyone can register an organizer account at `/organizer/register`. Organizers can publish events and manage only the events they create. Attendees can browse and book any upcoming event.
 
-After configuring `backend/.env`:
+## Application routes
 
-```bash
-cd backend
-npm run seed
-```
-
-Register a normal account through the app first. To grant admin privileges to that specific registered account, set `ADMIN_EMAIL` temporarily in `backend/.env` and run:
-
-```bash
-npm run make-admin
-```
-
-From the project root, the equivalent command is `npm --prefix backend run make-admin`. Remove `ADMIN_EMAIL` afterward and sign in again using **Admin**. Regular accounts cannot access the admin dashboard; do not expose an admin promotion endpoint to public users.
+| Route | Access | Purpose |
+|---|---|---|
+| `/` | Public | Discover and filter upcoming events. |
+| `/events/:id` | Public | View event details. |
+| `/login` | Attendee | Attendee sign-in. |
+| `/register` | Public | Create an attendee account. |
+| `/dashboard` | Attendee | Browse upcoming events and see all personal bookings. |
+| `/bookings` or `/my-bookings` | Attendee | View and cancel personal bookings. |
+| `/organizer/register` | Public | Create an organizer account to publish and manage owned events. |
+| `/organizer/login` | Organizer | Organizer sign-in. |
+| `/organizer` | Organizer | Organizer dashboard with owned-event metrics. |
+| `/organizer/events` | Organizer | Create and manage owned events. |
+| `/organizer/events/new` | Organizer | Create an event. |
+| `/organizer/events/:id/edit` | Event owner | Edit an owned event. |
 
 ## REST API
 
+Send `Authorization: Bearer <token>` with protected requests. Public registration accepts only `role: "user"` or `role: "organizer"`. If the role is omitted, registration creates an attendee.
+
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
-| POST | `/api/auth/register` | Public | Register user |
-| POST | `/api/auth/login` | Public | Login and receive JWT |
-| GET | `/api/auth/me` | User | Validate session |
-| GET | `/api/admin/dashboard` | Admin | Dashboard capacity and booking metrics |
-| GET | `/api/events` | Public | Upcoming events |
-| GET | `/api/events/search` | Public | Search/filter events |
-| POST | `/api/events` | Admin | Create event |
-| PUT | `/api/events/:id` | Admin | Update event |
-| DELETE | `/api/events/:id` | Admin | Archive event, preserving history |
-| POST | `/api/events/:id/add-seats` | Admin | Increase capacity and availability |
-| POST | `/api/events/:id/book` | User | Book tickets |
-| GET | `/api/bookings/me` | User | List own bookings |
-| POST | `/api/bookings/:id/cancel` | Owner | Cancel before event starts |
+| `POST` | `/api/auth/register` | Public | Register an attendee or organizer and return a token. |
+| `POST` | `/api/auth/login` | Public | Sign in; `role` (`user` or `organizer`) must match the account role. |
+| `GET` | `/api/auth/me` | Authenticated | Validate the current session. |
+| `GET` | `/api/events` | Public | List upcoming events. |
+| `GET` | `/api/events/search` | Public | Search events. Accepts `q`, `name`, `venue`, `category`, `startDate`, `endDate`, `minPrice`, and `maxPrice`. |
+| `GET` | `/api/events/mine` | Organizer | List the caller's events. |
+| `POST` | `/api/events` | Organizer | Create an event; the API assigns ownership to the caller. |
+| `PUT` | `/api/events/:id` | Event owner | Update an event the organizer owns. |
+| `DELETE` | `/api/events/:id` | Event owner | Archive an event while preserving booking history. |
+| `POST` | `/api/events/:id/add-seats` | Event owner | Increase event capacity and available seats. |
+| `POST` | `/api/events/:id/book` | Authenticated attendee | Book tickets. Body: `{"tickets": 2}`. |
+| `GET` | `/api/bookings/me` | Authenticated attendee | List the signed-in user's bookings. |
+| `POST` | `/api/bookings/:id/cancel` | Booking owner | Cancel an eligible booking. |
+| `GET` | `/api/organizer/dashboard` | Organizer | Return metrics and upcoming events for the organizer's own events. |
 
-Pass `Authorization: Bearer <token>` to protected endpoints. Search accepts `q`, `name`, `venue`, `category`, `startDate`, `endDate`, `minPrice`, and `maxPrice` query parameters.
+## Business rules
 
-## Frontend routes
+- Event codes are unique.
+- Ticket quantities must be positive whole numbers and cannot exceed available seats.
+- Events that have started cannot be booked.
+- A booking records the user, event, ticket count, booking time, status, and price snapshot.
+- Only the booking owner can cancel, only before the event starts, and only once.
+- Cancellation restores the booked seats.
+- Events with confirmed bookings cannot be archived.
+- Organizers can manage only events whose `created_by` owner matches their account; public event discovery and booking remain available across all events.
 
-| Route | Purpose |
-|---|---|
-| `/` | Discover and filter upcoming events |
-| `/events/:id` | Open event details |
-| `/login` | Sign in |
-| `/admin/login` | Administrator sign in |
-| `/register` | Create an account |
-| `/bookings` or `/my-bookings` | View and cancel your bookings |
-| `/admin` | Admin-only dashboard with event and booking metrics |
-| `/admin/events` | Admin event management |
-| `/admin/events/new` | Publish an event |
-| `/admin/events/:id/edit` | Edit an event |
+## Tests and verification report
 
-Routes support direct navigation and browser back/forward. Admin routes require an admin account.
+### Run checks
 
-## Business rules implemented
+From the project root:
 
-- Unique event code enforced by a MongoDB unique index.
-- Ticket quantity must be a positive integer and cannot exceed availability.
-- Past/started events cannot be booked.
-- Booking stores `ticket_price_at_booking` and `total_price`.
-- Booking and cancellation update inventory in MongoDB transactions.
-- A booking can only be cancelled by its owner, once, before the event starts.
-- Events with confirmed bookings cannot be archived; archived events retain historical booking references.
-- Registration cannot set the admin role.
-
-## Tests
-
-Backend test files are in `backend/tests/` and use Jest + Supertest with MongoDB Memory Server. The booking tests use an in-memory replica set because MongoDB transactions require replica-set support.
-
-```bash
-cd backend
-npm install
-npm test
-npm run test:coverage
+```powershell
+npm run build
+npm run lint
+npm run typecheck
+npm --prefix backend test
+npm --prefix backend run test:coverage
 ```
 
-**Important:** Run these commands locally. Add the actual terminal output and coverage summary to the assessment submission. No passing test report is claimed in this README before execution.
+The backend tests use MongoDB Memory Server. The booking tests require its replica-set mode.
+
+### Latest recorded results
+
+Results below reflect checks run after organizer support was added; rerun the full suite in the submission environment and update this report with the final output.
+
+| Check | Result |
+|---|---|
+| `npm run build` | Passed. |
+| `npm run lint` | Passed. |
+| `npm run typecheck` | Passed. |
+| `npm --prefix backend test -- --runTestsByPath tests/cors.test.js` | Passed: 3 tests. |
+| Organizer API tests (`auth`, `events`, `organizer`) | Blocked: MongoDB Memory Server attempted to download a 599.7 MB MongoDB binary, did not finish, and Jest setup hooks timed out before the API assertions could run. |
+| Coverage report | Not available because the MongoDB-backed test run did not complete successfully. |
+
+Do not treat the MongoDB-backed tests as passing until a complete local run succeeds with the database binary available.
 
 ## Screenshots
 
-Add genuine screenshots of the home page, event search, registration/login, booking confirmation, My Bookings and admin dashboard to `screenshots/`. No screenshots are included yet.
+The `screenshots/` directory currently contains instructions only; application screenshots still need to be captured from the running app and added before submission. Capture genuine screens showing:
+
+- Event discovery with events loaded.
+- Search and filtering.
+- Attendee registration and sign-in.
+- Ticket booking and booking confirmation.
+- My Bookings.
+- Organizer dashboard and event management.
+
+Do not use mockups as evidence of a working API flow.
 
 ## My AI Usage
 
-AI assistance was used to review the initial Bolt-generated source, identify assessment gaps, scaffold the Express/Mongoose API, propose test cases, and help refactor the frontend API integration. All generated code must be reviewed and run locally by the project author. The author should update this section with the exact AI tools used, specific sessions/tasks, manual changes, verification performed, and personal reflection before submission.
+**Tool used:** GitHub Copilot in VS Code (Copilot SDK assistant).
+
+**How it was used:** Copilot assisted with reviewing the existing React/Express/MongoDB code against the kata requirements; tracing authentication, role guards, routes, and booking flows; implementing UI, route, CORS, organizer dashboard, and event ownership changes; adding focused regression tests; and preparing this documentation. The project remains responsible for reviewing the generated changes, configuring the database, running the full tests, and validating the application.
+
+**Reflection:** AI assistance made it faster to navigate the codebase and identify mismatches between the UI and backend (including role setup and local CORS origins). It did not replace verification: build, lint, type-check, and the isolated CORS API tests passed. MongoDB-dependent organizer tests could not reach their assertions because the test database binary download stalled. Public event creation uses organizer accounts scoped to their own events.
+
+Before submission, personalize this reflection with your own experience and discuss the specific suggestions you accepted, changed, or rejected.
 
 ## AI conversation exports
 
-Place complete, unedited exports of every AI session used for this assessment in `prompts/`. Do not use summaries or fabricated transcripts. Export the sessions from the relevant AI tools and redact credentials or private information only.
+The `prompts/` directory currently contains instructions, not complete AI conversation exports. Add an unedited export of every assessment-related AI session before submission. If a tool cannot export its history, follow the assessment instructions to provide a complete transcript; do not substitute a summary. Redact credentials and private information, but do not rewrite or selectively shorten the conversations.
 
-## Git/TDD evidence
+## TDD, Git, and submission readiness
 
-The supplied ZIP did not include a `.git` directory, so no prior commit history can be verified or reconstructed. Initialize a fresh Git repository and create honest, incremental test-first commits while continuing development. Do not backdate commits or claim tests preceded implementation if they did not.
+- The backend test files cover authentication, event routes, organizer dashboard access, bookings, and CORS. This workspace has no Git metadata, so a Red-Green-Refactor commit history cannot be verified; do not claim that existing changes were committed test-first.
+- The assessment requires a **new public Git repository or Git bundle** whose first commit is dated after the assessment was received. Create and verify that repository separately; do not reuse an unrelated kata repository.
+- For each future AI-assisted commit, use a descriptive message and include two blank lines followed by the Copilot co-author trailer:
+
+  ```text
+  Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
+  ```
+
+  Do not fabricate prior commits or dates.
+- Add the real screenshots, complete AI history exports, and a successful full backend test/coverage report before treating the submission as complete.
