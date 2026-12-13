@@ -192,16 +192,11 @@ Do not treat the MongoDB-backed tests as passing until a complete local run succ
 
 ## Screenshots
 
-The `screenshots/` directory currently contains instructions only; application screenshots still need to be captured from the running app and added before submission. Capture genuine screens showing:
+<img width="1622" height="848" alt="image" src="https://github.com/user-attachments/assets/b397bc58-e1f5-4358-920a-7dcdd9905382" />
+<img width="1659" height="873" alt="image" src="https://github.com/user-attachments/assets/7a96c313-5c61-4768-b369-eb6a8d1acbc6" />
+<img width="1546" height="786" alt="image" src="https://github.com/user-attachments/assets/b6979a14-94d8-4a57-a5c0-e4071a5b55f5" />
+<img width="1567" height="912" alt="image" src="https://github.com/user-attachments/assets/07ed43a3-e2aa-48a8-898b-8b9a43edde16" />
 
-- Event discovery with events loaded.
-- Search and filtering.
-- Attendee registration and sign-in.
-- Ticket booking and booking confirmation.
-- My Bookings.
-- Organizer dashboard and event management.
-
-Do not use mockups as evidence of a working API flow.
 
 ## My AI Usage
 
@@ -223,9 +218,5 @@ The `prompts/` directory currently contains instructions, not complete AI conver
 - The assessment requires a **new public Git repository or Git bundle** whose first commit is dated after the assessment was received. Create and verify that repository separately; do not reuse an unrelated kata repository.
 - For each future AI-assisted commit, use a descriptive message and include two blank lines followed by the Copilot co-author trailer:
 
-  ```text
-  Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>
-  ```
-
-  Do not fabricate prior commits or dates.
-- Add the real screenshots, complete AI history exports, and a successful full backend test/coverage report before treating the submission as complete.
+  
+  
